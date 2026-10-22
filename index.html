@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151a22">
+<title>이상치 울타리</title>
+<meta name="description" content="센서 값 1000이 정상이라고? — 이상치의 두 얼굴, 제트 점수의 가림 효과, IQR 울타리와 상자 그림, 이상치 다루기, 스케일링과 데이터 누수를 손으로 체험하는 앱">
+<style>
+:root{--bg:#151a22;--card:#1c232e;--card2:#25303d;--fg:#eff3f8;--mut:#a3b0c2;--line:#33425a;
+--a:#7cc4ff;--b:#ff9b5c;--ok:#6fdc9a;--bad:#ff7d7d;--gold:#ffd166;--pur:#b79cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.55}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+h1{font-size:1.2rem;margin:6px 0}
+h1 small{display:block;font-size:.76rem;color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:5px;margin:10px 0}
+.tabs button{flex:1;padding:9px 2px;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:10px;font-size:.84rem;font-weight:600}
+.tabs button.on{background:#24406e;color:#fff;border-color:var(--a)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+h2{font-size:1rem;margin:2px 0 8px}
+.note{font-size:.86rem;color:var(--mut);margin:8px 0 0}
+.note b{color:var(--fg)}
+.btn{padding:11px 14px;border-radius:12px;border:0;background:linear-gradient(135deg,#2f6fd0,#7cc4ff);color:#fff;font-weight:800;font-size:.95rem;flex:1}
+.btn.sec{background:var(--card2);border:1px solid var(--line);color:var(--fg);font-weight:700}
+.btn.sm{flex:none;padding:7px 11px;font-size:.82rem}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:8px}
+.pill{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.84rem}
+.pill.on{border-color:var(--gold);background:#4a3e1a;color:#fff}
+canvas{display:block;width:100%;border-radius:12px;background:#10141b;margin-top:8px}
+.say{background:#16304c;border-left:3px solid var(--a);border-radius:8px;padding:9px 11px;font-size:.92rem;margin-top:10px}
+.say b{color:#fff}
+.say.q{border-left-color:var(--b);background:#2e2118}
+.res{margin-top:10px;font-size:.92rem;border-radius:10px;padding:10px 12px}
+.res.g{background:#16352a;border:1px solid #2f7a52}
+.res.r{background:#3a1d1d;border:1px solid #8a3a3a}
+.res.y{background:#3a3218;border:1px solid #8a7a3a}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips span{background:#24406e;border-radius:8px;padding:4px 9px;font-size:.84rem;font-variant-numeric:tabular-nums}
+.chips span.o{background:#5a2626;font-weight:800}
+.chips span.c{background:#3a3218}
+.chips span.t{background:#3a2a5a}
+.sl{display:grid;grid-template-columns:92px 1fr 54px;gap:8px;align-items:center;font-size:.86rem;margin-top:8px}
+.sl input{width:100%}
+.sl b{text-align:right;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stats div{background:var(--card2);border-radius:10px;padding:7px 6px;text-align:center;font-size:.74rem;color:var(--mut)}
+.stats div b{display:block;font-size:1rem;color:var(--fg);font-variant-numeric:tabular-nums}
+.big{font-size:1.5rem;font-weight:900;text-align:center;margin-top:8px;font-variant-numeric:tabular-nums}
+.big small{display:block;font-size:.78rem;font-weight:400;color:var(--mut)}
+.cards{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.cards .it{background:var(--card2);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.cards .it .row{margin-top:6px}
+.cards .it.okk{background:#16352a}.cards .it.ng{background:#3a1d1d}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.opts button{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.9rem}
+.opts button.right{border-color:#6fdc9a;background:#16352a}
+.opts button.wrong{border-color:#ff7d7d;background:#3a1d1d}
+input[type=text]{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#10141b;color:var(--fg);font-size:.92rem}
+table.dt{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:8px;font-variant-numeric:tabular-nums}
+table.dt th,table.dt td{padding:5px 3px;border-bottom:1px solid var(--line);text-align:center}
+table.dt th{color:var(--mut);font-weight:600}
+table.dt td.hl{color:#ffd166;font-weight:800}
+.dist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.dist .d{display:grid;grid-template-columns:64px 1fr 62px;gap:8px;align-items:center;font-size:.84rem}
+.dist .bar{height:14px;border-radius:7px;background:#24406e;transition:width .4s}
+.dist .d.win .bar{background:#6fdc9a}
+.dist .d b{text-align:right;font-variant-numeric:tabular-nums}
+.flow{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.steps{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.steps button{text-align:left;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.88rem}
+.steps button:disabled{opacity:.3}
+.picked{display:flex;flex-direction:column;gap:4px;margin-top:8px;min-height:30px;background:#0f131a;border-radius:10px;padding:6px 10px;font-size:.86rem}
+.code{background:#0f131a;border:1px solid #26324a;border-radius:10px;padding:9px 11px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;line-height:1.6;white-space:pre;overflow-x:auto;margin-top:8px}
+.code .k{color:#ff9bd2}.code .s{color:#a5e38a}.code .c{color:#6b7a90}.code .f{color:#7cc4ff}
+.sum3{margin-top:12px;background:linear-gradient(135deg,#1d3358,#3a2a5a);border-radius:14px;padding:12px 14px}
+.sum3 ol{margin:4px 0;padding-left:20px;font-size:.92rem}
+.mine{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mine div{display:flex;justify-content:space-between;gap:8px;background:var(--card2);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.mine button{border:0;background:none;color:var(--mut);font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{text-align:center;color:var(--mut);font-size:.78rem;margin-top:18px}
+footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🚧 이상치 울타리<small>센서 값 1000이 정상이라고? — 이상치 찾기와 스케일링</small></h1>
+<div class="tabs">
+  <button class="on" data-tab="t1">① 제트 점수</button>
+  <button data-tab="t2">② 울타리</button>
+  <button data-tab="t3">③ 스케일링</button>
+  <button data-tab="t4">④ 누수</button>
+</div>
+
+<!-- ① -->
+<section id="tab-t1">
+  <div class="card">
+    <h2>🌡️ 고장 난 센서 값 1000을 찾아라</h2>
+    <p class="note" style="margin-top:0">규칙: 평균에서 <b>표준편차 3배</b>(|z| &gt; 3) 넘게 떨어지면 이상치.</p>
+    <div class="chips" id="zChips"></div>
+    <div class="sl"><span>이상한 값</span><input type="range" id="zOut" min="12" max="2000" step="1" value="1000"><b id="zOutV"></b></div>
+    <div class="sl"><span>정상 값 개수</span><input type="range" id="zN" min="5" max="30" value="5"><b id="zNV"></b></div>
+    <div class="stats"><div>평균<b id="zMean"></b></div><div>중앙값<b id="zMed"></b></div><div>표준편차<b id="zSd"></b></div></div>
+    <canvas id="cvZ"></canvas>
+    <div class="big" id="zBig"></div>
+    <div id="zMsg"></div>
+  </div>
+  <div class="card">
+    <h2>🎭 이상치의 두 얼굴 — 틀린 값? 진짜 값?</h2>
+    <p class="note" style="margin-top:0">이상치를 보면 먼저 <b>왜 생겼는지</b> 묻습니다. 하나씩 골라 보세요.</p>
+    <div class="cards" id="faces"></div>
+    <div id="faceMsg"></div>
+  </div>
+</section>
+
+<!-- ② -->
+<section id="tab-t2" hidden>
+  <div class="card">
+    <h2>📦 IQR 울타리와 상자 그림</h2>
+    <p class="note" style="margin-top:0">크기 순으로 줄 세워 <b>Q1</b>(¼ 지점)과 <b>Q3</b>(¾ 지점)을 찾고, IQR = Q3 − Q1. 울타리는 <b>Q1 − 1.5×IQR</b> ~ <b>Q3 + 1.5×IQR</b>. 값을 고쳐 보세요(쉼표로 구분).</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="iqIn" value="10, 11, 12, 10, 11, 1000"><button class="btn sm" id="iqGo">계산</button></div>
+    <div class="row" style="margin-top:6px"><button class="pill" data-ip="10, 11, 12, 10, 11, 1000">센서</button><button class="pill" data-ip="52, 48, 55, 60, 47, 51, 3, 58, 49, 120">시험 점수</button><button class="pill" data-ip="2000, 2500, 3000, 3500, 100000">연봉(만 원)</button></div>
+    <div class="chips" id="iqChips"></div>
+    <div class="stats"><div>Q1<b id="iQ1"></b></div><div>Q3<b id="iQ3"></b></div><div>IQR<b id="iIQR"></b></div></div>
+    <canvas id="cvB"></canvas>
+    <div id="iqMsg"></div>
+  </div>
+  <div class="card">
+    <h2>❓ 퀴즈 ① 위 울타리는</h2>
+    <div class="say q">어떤 데이터의 <b>Q1이 20</b>, <b>Q3가 40</b>입니다. 위 울타리는?</div>
+    <div class="opts" id="q1"><button data-a="60">60</button><button data-a="70">70</button><button data-a="80">80</button></div>
+    <div id="q1Msg"></div>
+  </div>
+  <div class="card">
+    <h2>🧰 찾은 이상치를 다루는 법</h2>
+    <p class="note" style="margin-top:0">센서 값 <span class="mono">10, 11, 12, 10, 11, 1000</span>에 적용해 보세요.</p>
+    <div class="row"><button class="pill on" data-h="none">그대로</button><button class="pill" data-h="drop">🗑️ 지우기</button><button class="pill" data-h="cap">🚧 울타리로 누르기</button><button class="pill" data-h="med">🎯 중앙값으로</button></div>
+    <div class="chips" id="hChips"></div>
+    <div class="stats"><div>행 개수<b id="hN"></b></div><div>평균<b id="hMean"></b></div><div>중앙값<b id="hMed"></b></div></div>
+    <div id="hMsg"></div>
+  </div>
+  <div class="card">
+    <h2>📏 진짜로 큰 값에는 로그</h2>
+    <p class="note" style="margin-top:0">연봉 2,000 · 2,500 · 3,000 · 3,500만 원, 그리고 <b>10억</b>(100,000만 원).</p>
+    <div class="row"><button class="pill on" data-lg="lin">원래 값</button><button class="pill" data-lg="log">log₁₀ 씌우기</button></div>
+    <canvas id="cvL"></canvas>
+    <div id="lgMsg"></div>
+  </div>
+</section>
+
+<!-- ③ -->
+<section id="tab-t3" hidden>
+  <div class="card">
+    <h2>👥 A와 가장 닮은 고객은?</h2>
+    <p class="note" style="margin-top:0">A 30살·연봉 3,000만 원 / B <b>60살</b>·3,100만 원 / C 31살·3,500만 원. 가까운 이웃을 찾는 <b>KNN</b>은 거리로 판단합니다.</p>
+    <div class="row"><button class="pill on" data-kn="raw">만 원 단위 그대로</button><button class="pill" data-kn="mm">0~1로 맞춤</button></div>
+    <canvas id="cvK"></canvas>
+    <div class="dist" id="kDist"></div>
+    <div id="kMsg"></div>
+  </div>
+  <div class="card">
+    <h2>⚖️ 세 가지 스케일러 비교</h2>
+    <p class="note" style="margin-top:0">센서 값 6개(1000 포함)를 각각 바꾸면?</p>
+    <div class="row"><button class="pill on" data-sc="mm">최소-최대 정규화</button><button class="pill" data-sc="std">표준화</button><button class="pill" data-sc="rob">로버스트</button></div>
+    <canvas id="cvS"></canvas>
+    <table class="dt" id="sT"></table>
+    <div id="sMsg"></div>
+  </div>
+  <div class="card">
+    <h2>❓ 퀴즈 ② 스케일링이 필요 없는 모델</h2>
+    <div class="say q">다음 중 스케일링을 하지 않아도 결과가 거의 달라지지 않는 모델은?</div>
+    <div class="opts" id="q2"><button data-a="knn">KNN (가까운 이웃)</button><button data-a="tree">의사결정나무</button><button data-a="svm">서포트 벡터 머신</button></div>
+    <div id="q2Msg"></div>
+  </div>
+  <div class="card">
+    <h2>🧭 어떤 스케일러를 고를까</h2>
+    <div class="flow" id="flow"></div>
+  </div>
+</section>
+
+<!-- ④ -->
+<section id="tab-t4" hidden>
+  <div class="card">
+    <h2>🕳️ 가장 흔한 실수 — 데이터 누수</h2>
+    <p class="note" style="margin-top:0">훈련용 8개(<span style="color:#7cc4ff">파랑</span>)와 시험용 4개(<span style="color:#b79cff">보라</span>). 시험용은 모델이 태어난 뒤에 들어올 <b>미래의 데이터</b>입니다.</p>
+    <div class="chips" id="lkChips"></div>
+    <div class="row" style="margin-top:8px"><button class="pill on" data-lk="bad">❌ 전체로 평균 구한 뒤 나누기</button><button class="pill" data-lk="good">✅ 나눈 뒤 훈련용으로만</button></div>
+    <table class="dt" id="lkT"></table>
+    <div id="lkMsg"></div>
+  </div>
+  <div class="card">
+    <h2>🔢 누수를 막는 순서 맞히기</h2>
+    <p class="note" style="margin-top:0">맞는 순서대로 세 개를 누르세요. (하나는 함정!)</p>
+    <div class="picked" id="ordPicked"></div>
+    <div class="steps" id="ordSteps"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="ordRe">↺ 다시</button></div>
+    <div id="ordMsg"></div>
+    <div class="code"><span class="k">from</span> sklearn.pipeline <span class="k">import</span> make_pipeline
+<span class="k">from</span> sklearn.preprocessing <span class="k">import</span> StandardScaler
+<span class="k">from</span> sklearn.neighbors <span class="k">import</span> KNeighborsClassifier
+
+model = <span class="f">make_pipeline</span>(StandardScaler(), KNeighborsClassifier())
+model.<span class="f">fit</span>(X_train, y_train)   <span class="c"># 스케일러도 훈련용으로만 배움</span>
+model.<span class="f">score</span>(X_test, y_test)  <span class="c"># 시험용은 transform만</span></div>
+    <p class="note">파이프라인으로 묶으면 순서가 자동으로 지켜집니다. <b>이상치 울타리도 훈련용 데이터로만</b> 정합니다.</p>
+  </div>
+  <div class="card">
+    <h2>💳 이상치를 모두 지우면?</h2>
+    <p class="note" style="margin-top:0">가상의 카드 결제 20건(만 원). <span style="color:#ff7d7d">빨간 칸</span>은 사기 거래입니다.</p>
+    <div class="chips" id="frChips"></div>
+    <div class="row" style="margin-top:8px"><button class="btn sec" id="frDel">🗑️ 울타리 밖 이상치 모두 지우기</button><button class="btn sec sm" id="frRe">↺</button></div>
+    <div id="frMsg"></div>
+  </div>
+  <div class="card">
+    <h2>📌 세 줄 정리</h2>
+    <div class="sum3"><ol>
+      <li>이상치는 <b>원인부터</b> 묻고, 틀린 값은 고치고 진짜 값은 따로 다룬다.</li>
+      <li>제트 점수는 이상치에 <b>잣대가 흔들릴</b> 수 있으니, <b>IQR과 상자 그림</b>을 함께 본다.</li>
+      <li>스케일링은 모델과 데이터에 맞게 고르고, 반드시 <b>나눈 뒤 훈련용으로만</b> 배운다.</li>
+    </ol></div>
+  </div>
+  <div class="card">
+    <h2>🤔 생각해 볼 질문</h2>
+    <p class="note" style="margin-top:0">어떤 분석에서는 이상치가 잡음이고, 어떤 분석에서는 <b>이상치가 바로 정답</b>입니다. 이상치가 정답인 분석을 떠올려 적어 보세요. (이 기기에만 저장)</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="myIn" maxlength="60" placeholder="예: 공장 설비 고장 예측"><button class="btn sm" id="myAdd">추가</button></div>
+    <div class="mine" id="mine"></div>
+  </div>
+</section>
+
+<footer>© 2026 정필 수심명 · <a href="https://blog.naver.com/omyman" target="_blank" rel="noopener">blog.naver.com/omyman</a><br>빅데이터 04 부록 · 인터넷 없이 동작</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800);}
+const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function prep(cv,ratio){const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth||320,h=Math.round(w*ratio);
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w,h};}
+function T(c,s,x,y,col,size,al,bl,wt){c.fillStyle=col;c.font=`${wt||''} ${size||12}px -apple-system,"Malgun Gothic",sans-serif`;c.textAlign=al||'center';c.textBaseline=bl||'middle';c.fillText(s,x,y);}
+const nf=(v,d)=>{d=d===undefined?2:d;const r=Math.round(v*10**d)/10**d;return (Object.is(r,-0)?0:r).toLocaleString(undefined,{maximumFractionDigits:d}).replace(/^-/,'−');};
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const sd=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length);};
+const qnt=(a,q)=>{const s=[...a].sort((x,y)=>x-y),p=(s.length-1)*q,lo=Math.floor(p),hi=Math.ceil(p);return s[lo]+(s[hi]-s[lo])*(p-lo);};
+const med=a=>qnt(a,.5);
+function single(sel,attr,fn){$$(sel).forEach(b=>b.onclick=()=>{$$(sel).forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset[attr]);});}
+function quiz(id,ans,fn){$$(`#${id} button`).forEach(b=>b.onclick=()=>{const ok=b.dataset.a===ans;$$(`#${id} button`).forEach(x=>x.className=x.dataset.a===ans?'right':x===b?'wrong':'');vib(ok?[30,40,60]:80);$(`#${id}Msg`).innerHTML=fn(ok);});}
+
+/* ===== ① 제트 점수 ===== */
+const PAT=[10,11,12,10,11];
+function zData(){const k=+$('#zN').value,o=+$('#zOut').value;const a=[];for(let i=0;i<k;i++)a.push(PAT[i%5]);a.push(o);return a;}
+function zDraw(){const a=zData(),k=a.length-1,o=a[k];$('#zOutV').textContent=o;$('#zNV').textContent=k+'개';
+  const m=mean(a),s=sd(a),md=med(a),z=(o-m)/s,zmax=Math.sqrt(a.length-1);
+  const mad=med(a.map(v=>Math.abs(v-md))),mz=mad>0?0.6745*(o-md)/mad:Infinity;
+  $('#zChips').innerHTML=a.map((v,i)=>`<span class="${i===k?'o':''}">${v}</span>`).join('');
+  $('#zMean').textContent=nf(m);$('#zMed').textContent=nf(md);$('#zSd').textContent=nf(s);
+  const {c,w,h}=prep($('#cvZ'),0.42);c.clearRect(0,0,w,h);const L=18,R=w-18,mx=Math.max(o,m+3*s,20)*1.03,X=v=>L+(v/mx)*(R-L),y=h*0.55;
+  const b1=Math.max(0,m-3*s),b2=m+3*s;c.fillStyle='rgba(111,220,154,.14)';c.fillRect(X(b1),y-34,X(b2)-X(b1),68);
+  T(c,'평균 ± 3σ = 정상 범위',X(b1)+4,y-26,'#6fdc9a',10.5,'left');
+  c.strokeStyle='#33425a';c.lineWidth=1.5;c.beginPath();c.moveTo(L,y);c.lineTo(R,y);c.stroke();
+  [0,Math.round(mx/2),Math.round(mx)].forEach(t=>{T(c,t.toLocaleString(),X(t),y+44,'#55667f',10);});
+  c.strokeStyle='#ffd166';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(X(m),y-30);c.lineTo(X(m),y+30);c.stroke();c.setLineDash([]);T(c,'평균 '+nf(m,1),X(m),y+38,'#ffd166',10.5);
+  a.forEach((v,i)=>{c.beginPath();c.arc(X(v),y-(i===k?0:((i%5)-2)*5),i===k?7:4,0,7);c.fillStyle=i===k?'#ff7d7d':'#7cc4ff';c.fill();});
+  T(c,o+'',X(o),y-16,'#ff7d7d',11,'center','middle','700');
+  const out=Math.abs(z)>3;$('#zBig').innerHTML=`z(${o}) = ${nf(z)}<small>${out?'|z| > 3 → 이상치로 잡힘':'|z| ≤ 3 → <b style="color:#ff7d7d">정상</b>이라고 판정'}</small>`;$('#zBig').style.color=out?'#6fdc9a':'#ff9b5c';
+  let msg;if(!out)msg=`<div class="res r">👻 <b>가림 효과</b> — ${o}이(가) 평균을 ${nf(m,1)}로 끌어올리고 표준편차도 ${nf(s,1)}까지 부풀렸습니다. <b>늘어난 잣대</b>로 재니 별로 안 멀어 보이는 것. 게다가 값이 ${a.length}개뿐이면 z는 아무리 커도 <b>√${a.length-1} ≈ ${nf(zmax)}</b>를 넘을 수 없습니다${zmax<=3?' — 3에 닿는 것 자체가 불가능':''}. 정상 값 개수를 늘려 보세요.</div>`;
+  else msg=`<div class="res g">값이 ${a.length}개로 늘자 z의 한계(√${a.length-1} ≈ ${nf(zmax)})가 3을 넘어 이제 잡힙니다. 하지만 데이터가 적거나 이상치가 여럿이면 다시 가려질 수 있어요.</div>`;
+  msg+=`<div class="say">평균 ${nf(m,1)} vs 중앙값 ${nf(md,1)} — 평균은 극단값 하나에 흔들리고 중앙값은 버팁니다. 오차 <b>제곱</b>의 평균(MSE)도 큰 오차 하나에 좌우돼, 모델이 이상치에 맞추느라 나머지를 망칩니다.<br>🛡️ 중앙값을 쓰는 <b>수정 제트 점수</b>로는 ${isFinite(mz)?nf(mz,0):'∞'} → 바로 잡힙니다(기준 3.5).</div>`;$('#zMsg').innerHTML=msg;}
+['zOut','zN'].forEach(id=>$('#'+id).addEventListener('input',zDraw));
+const FACES=[['몸무게 70 kg을 700으로 잘못 입력','w'],['블랙프라이데이에 갑자기 몰린 주문','r'],['센서 선이 순간 끊겨 생긴 엉뚱한 신호','w'],['소수의 큰 부자가 만드는 자산 분포','r'],['통신이 끊겨 빈 값 대신 들어간 극단값','w']];
+let fAns={};
+function faces(){$('#faces').innerHTML=FACES.map(([t,a],i)=>`<div class="it ${fAns[i]===undefined?'':fAns[i]===a?'okk':'ng'}">${t}${fAns[i]===undefined?`<div class="row"><button class="btn sec sm" data-f="${i}" data-v="w">🔧 틀린 값</button><button class="btn sec sm" data-f="${i}" data-v="r">📈 진짜 값</button></div>`:`<div class="note" style="margin-top:4px">${a==='w'?'🔧 틀린 값 → <b>고쳐야</b> 합니다':'📈 실제로 일어난 일 → <b>지우지 말고 따로 분석</b>'}${fAns[i]===a?' ✅':' (다시 생각해 보세요)'}</div>`}</div>`).join('');
+  $$('#faces [data-f]').forEach(b=>b.onclick=()=>{fAns[+b.dataset.f]=b.dataset.v;vib(15);faces();});
+  const n=Object.keys(fAns).length;if(n===FACES.length){const ok=FACES.filter(([_,a],i)=>fAns[i]===a).length;$('#faceMsg').innerHTML=`<div class="res ${ok===5?'g':'y'}">${ok}/5 정답. 똑같이 "동떨어진 값"이라도 <b>원인</b>에 따라 처방이 정반대입니다. <button class="btn sec sm" id="fRe" style="margin-left:6px">↺</button></div>`;$('#fRe').onclick=()=>{fAns={};faces();$('#faceMsg').innerHTML='';};}}
+
+/* ===== ② 울타리 ===== */
+let iq=[10,11,12,10,11,1000];
+function parse(s){return s.split(/[,\s]+/).map(Number).filter(v=>isFinite(v)&&String(v)!=='');}
+function iqDraw(){const a=iq;if(a.length<4){$('#iqMsg').innerHTML='<div class="res y">값을 4개 이상 넣어 주세요.</div>';return;}
+  const q1=qnt(a,.25),q3=qnt(a,.75),i=q3-q1,lo=q1-1.5*i,hi=q3+1.5*i,outs=a.filter(v=>v<lo||v>hi),ins=a.filter(v=>v>=lo&&v<=hi),md=med(a);
+  $('#iqChips').innerHTML=[...a].sort((x,y)=>x-y).map(v=>`<span class="${v<lo||v>hi?'o':''}">${v}</span>`).join('');
+  $('#iQ1').textContent=nf(q1);$('#iQ3').textContent=nf(q3);$('#iIQR').textContent=nf(i);
+  const {c,w,h}=prep($('#cvB'),0.44);c.clearRect(0,0,w,h);const vmin=Math.min(lo,...ins),vmax=Math.max(hi,...ins),pad=(vmax-vmin)*0.08||1,A0=vmin-pad,A1=vmax+pad,L=30,R=w-30,X=v=>L+(v-A0)/(A1-A0)*(R-L),y=h*0.45;
+  c.fillStyle='rgba(111,220,154,.08)';c.fillRect(X(lo),14,X(hi)-X(lo),h-50);
+  [[lo,'아래 울타리'],[hi,'위 울타리']].forEach(([v,l])=>{c.strokeStyle='#6fdc9a';c.setLineDash([4,3]);c.beginPath();c.moveTo(X(v),14);c.lineTo(X(v),h-36);c.stroke();c.setLineDash([]);T(c,nf(v),X(v),h-26,'#6fdc9a',10.5);T(c,l,X(v),h-12,'#6fdc9a',9.5);});
+  const wl=Math.min(...ins),wh=Math.max(...ins);c.strokeStyle='#a3b0c2';c.lineWidth=2;c.beginPath();c.moveTo(X(wl),y);c.lineTo(X(q1),y);c.moveTo(X(q3),y);c.lineTo(X(wh),y);c.moveTo(X(wl),y-9);c.lineTo(X(wl),y+9);c.moveTo(X(wh),y-9);c.lineTo(X(wh),y+9);c.stroke();
+  c.fillStyle='rgba(124,196,255,.3)';c.fillRect(X(q1),y-18,Math.max(2,X(q3)-X(q1)),36);c.strokeStyle='#7cc4ff';c.strokeRect(X(q1),y-18,Math.max(2,X(q3)-X(q1)),36);
+  c.strokeStyle='#ffd166';c.lineWidth=3;c.beginPath();c.moveTo(X(md),y-18);c.lineTo(X(md),y+18);c.stroke();T(c,'Q1',X(q1),y-28,'#7cc4ff',10);T(c,'Q3',X(q3),y-28,'#7cc4ff',10);
+  const hiO=outs.filter(v=>v>hi),loO=outs.filter(v=>v<lo);
+  if(hiO.length){c.beginPath();c.arc(R+14,y,6,0,7);c.fillStyle='#ff7d7d';c.fill();T(c,hiO.join(',')+' →',R+20,y-16,'#ff7d7d',10,'right');}
+  if(loO.length){c.beginPath();c.arc(L-14,y,6,0,7);c.fillStyle='#ff7d7d';c.fill();T(c,'← '+loO.join(','),L-20,y-16,'#ff7d7d',10,'left');}
+  $('#iqMsg').innerHTML=`<div class="${outs.length?'res r':'res g'}">울타리 <b>${nf(lo)} ~ ${nf(hi)}</b>. ${outs.length?`밖에 있는 <b>${outs.join(', ')}</b> → 이상치 <b>후보</b> (상자 그림에서 따로 점으로).`:'울타리 밖 값 없음.'} 양 끝은 보지 않고 <b>가운데 절반의 폭</b>만 쓰니 극단값에 흔들리지 않습니다.${outs.length?' 울타리는 의심스러운 값을 골라낼 뿐, 지울지는 <b>원인을 확인하고</b> 정합니다.':''}</div>`;}
+$('#iqGo').onclick=()=>{iq=parse($('#iqIn').value);$$('[data-ip]').forEach(x=>x.classList.remove('on'));iqDraw();vib(10);};
+$('#iqIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#iqGo').click();});
+single('[data-ip]','ip',v=>{$('#iqIn').value=v;iq=parse(v);iqDraw();});
+quiz('q1','70',ok=>`<div class="res ${ok?'g':'r'}">${ok?'🎉 정답!':'아쉽네요.'} IQR = 40 − 20 = 20, 1.5배 = 30, 위 울타리 = 40 + 30 = <b>70</b>. (아래 울타리는 20 − 30 = −10) 70을 넘는 값은 이상치 <b>후보</b>입니다.</div>`);
+const SEN=[10,11,12,10,11,1000];
+function hDraw(k){let a=SEN.slice(),cls=[];if(k==='drop'){a=a.slice(0,5);}else if(k==='cap'){a[5]=14;cls[5]='c';}else if(k==='med'){a[5]=11;cls[5]='c';}else cls[5]='o';
+  $('#hChips').innerHTML=a.map((v,i)=>`<span class="${cls[i]||''}">${v}</span>`).join('');$('#hN').textContent=a.length;$('#hMean').textContent=nf(mean(a));$('#hMed').textContent=nf(med(a));
+  $('#hMsg').innerHTML=`<div class="say">${{none:'1000 하나가 평균을 175.67로 끌어올립니다.',drop:'가장 쉽지만 <b>행 전체</b>가 사라집니다 — 그 행의 다른 열(시간, 장비 번호…)의 정보도 함께 잃어요.',cap:'1000을 위 울타리 <b>14</b>로 눌렀습니다. 행은 남기고 극단만 잘라 냄.',med:'중앙값 <b>11</b>로 바꿨습니다. 다른 변수들로 그럴듯한 값을 추정해 넣는 방법도 있어요.'}[k]}</div>`;}
+single('[data-h]','h',hDraw);
+const SAL=[2000,2500,3000,3500,100000];let lgM='lin';
+function lgDraw(){const {c,w,h}=prep($('#cvL'),0.5);c.clearRect(0,0,w,h);const log=lgM==='log',vals=SAL.map(v=>log?Math.log10(v):v),A0=log?3:0,A1=log?5.2:105000,L=20,R=w-20,X=v=>L+(v-A0)/(A1-A0)*(R-L),y=h*0.5;
+  c.strokeStyle='#33425a';c.lineWidth=1.5;c.beginPath();c.moveTo(L,y);c.lineTo(R,y);c.stroke();
+  (log?[3,3.5,4,4.5,5]:[0,50000,100000]).forEach(t=>{c.beginPath();c.moveTo(X(t),y-4);c.lineTo(X(t),y+4);c.stroke();T(c,log?t.toFixed(1):t.toLocaleString(),X(t),y+18,'#55667f',10);});
+  vals.forEach((v,i)=>{c.beginPath();c.arc(X(v),y-(i<4?(i%2?10:-10):0),i===4?7:5,0,7);c.fillStyle=i===4?'#ff7d7d':'#7cc4ff';c.fill();if(log||i===4)T(c,nf(v,2),X(v),y-(i<4?(i%2?24:-24):18),i===4?'#ff7d7d':'#a3b0c2',10);});
+  $('#lgMsg').innerHTML=`<div class="say">${log?'log₁₀를 씌우니 <b>3.30 · 3.40 · 3.48 · 3.54 · 5.00</b> — 간격이 확 줄었습니다. 값의 <b>순서는 그대로</b> 두고 긴 꼬리만 접어 넣는 방법. 진짜 값이라 지울 수 없을 때 씁니다.':'10억 하나 때문에 나머지 네 명이 왼쪽 끝 한 점에 뭉쳤습니다.'}</div>`;}
+single('[data-lg]','lg',m=>{lgM=m;lgDraw();});
+
+/* ===== ③ 스케일링 ===== */
+const CU={A:[30,3000],B:[60,3100],C:[31,3500]};let kn='raw';
+function kDraw(){const mm=kn==='mm',P=k=>mm?[(CU[k][0]-20)/50,(CU[k][1]-2000)/6000]:CU[k];const d=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  const dB=d(P('A'),P('B')),dC=d(P('A'),P('C'));
+  const {c,w,h}=prep($('#cvK'),0.62);c.clearRect(0,0,w,h);
+  // 같은 1단위 = 같은 픽셀 (거리를 눈으로 보이게)
+  const xs=['A','B','C'].map(k=>P(k)[0]),ys=['A','B','C'].map(k=>P(k)[1]);const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))*1.35;
+  const sc=Math.min(w,h)/span,X=v=>w/2+(v-cx)*sc,Y=v=>h/2-(v-cy)*sc;
+  c.strokeStyle='#1c2430';const st=mm?0.1:100;for(let g=Math.floor((cx-span)/st)*st;g<cx+span;g+=st){c.beginPath();c.moveTo(X(g),0);c.lineTo(X(g),h);c.stroke();}for(let g=Math.floor((cy-span)/st)*st;g<cy+span;g+=st){c.beginPath();c.moveTo(0,Y(g));c.lineTo(w,Y(g));c.stroke();}
+  const pa=P('A');[['B',dB],['C',dC]].forEach(([k,dd])=>{const p=P(k),win=dd===Math.min(dB,dC);c.strokeStyle=win?'#6fdc9a':'#55667f';c.lineWidth=win?3:1.5;c.setLineDash(win?[]:[5,4]);c.beginPath();c.moveTo(X(pa[0]),Y(pa[1]));c.lineTo(X(p[0]),Y(p[1]));c.stroke();c.setLineDash([]);});
+  const lab={A:'A 30살·3,000',B:'B 60살·3,100',C:'C 31살·3,500'},col={A:'#ffd166',B:'#ff9b5c',C:'#7cc4ff'};
+  ['A','B','C'].forEach(k=>{const p=P(k);c.beginPath();c.arc(X(p[0]),Y(p[1]),7,0,7);c.fillStyle=col[k];c.fill();T(c,lab[k],X(p[0])+(k==='B'?-10:10),Y(p[1])+(k==='A'?16:-14),col[k],11,k==='B'?'right':'left','middle','700');});
+  T(c,mm?'가로: 나이(0~1)  세로: 연봉(0~1)':'가로: 나이(살)  세로: 연봉(만 원) — 1칸 = 100',8,h-10,'#55667f',10,'left');
+  const mx=Math.max(dB,dC);$('#kDist').innerHTML=[['A ↔ B',dB],['A ↔ C',dC]].map(([l,v])=>`<div class="d ${v===Math.min(dB,dC)?'win':''}"><span>${l}</span><div class="bar" style="width:${Math.max(3,v/mx*100)}%"></div><b>${nf(v,mm?2:1)}</b></div>`).join('');
+  $('#kMsg').innerHTML=mm?'<div class="res g">✅ 나이 20~70, 연봉 2,000~8,000을 0~1로 맞추니 A↔B 0.60, A↔C <b>0.09</b> → 가장 닮은 사람은 <b>C</b>. 이렇게 단위를 맞추는 것이 <b>스케일링</b>.</div>':'<div class="res r">⚠️ A와 가장 닮은 사람이 <b>예순 살 B</b>?! 연봉 숫자(수천)가 나이 숫자(수십)보다 훨씬 커서 <b>거리를 독차지</b>합니다. 서른 살 차이가 연봉 100만 원 차이보다 작게 계산됐어요. 그림에서도 세 점이 거의 세로로 늘어섰지요.</div>';}
+single('[data-kn]','kn',m=>{kn=m;kDraw();});
+const SV=[10,11,12,10,11,1000];let scM='mm';
+function scaled(m){const mn=Math.min(...SV),mx=Math.max(...SV),mu=mean(SV),s=sd(SV),md=med(SV),i=qnt(SV,.75)-qnt(SV,.25);return SV.map(v=>m==='mm'?(v-mn)/(mx-mn):m==='std'?(v-mu)/s:(v-md)/i);}
+function sDraw(){const A=scaled(scM),{c,w,h}=prep($('#cvS'),0.34);c.clearRect(0,0,w,h);const rng={mm:[-0.1,1.1],std:[-1,2.6],rob:[-1.5,1.5]}[scM],L=18,R=w-18,X=v=>L+(v-rng[0])/(rng[1]-rng[0])*(R-L),y=h*0.5;
+  c.strokeStyle='#33425a';c.lineWidth=1.5;c.beginPath();c.moveTo(L,y);c.lineTo(R,y);c.stroke();
+  const ticks={mm:[0,0.5,1],std:[-1,0,1,2],rob:[-1,0,1]}[scM];ticks.forEach(t=>{c.beginPath();c.moveTo(X(t),y-4);c.lineTo(X(t),y+4);c.stroke();T(c,t+'',X(t),y+20,'#55667f',10);});
+  A.forEach((v,i)=>{const off=i===5,xx=off&&v>rng[1]?R+0:X(v);if(off&&v>rng[1]){T(c,'1000 → '+nf(v,0)+' (화면 밖) →',R,y-22,'#ff7d7d',11,'right','middle','700');return;}c.beginPath();c.arc(xx,y-(off?0:(i%3-1)*9),off?7:5,0,7);c.fillStyle=off?'#ff7d7d':'#7cc4ff';c.fill();});
+  if(scM==='mm'){c.strokeStyle='#ffd166';c.beginPath();c.arc(X(0.001),y,16,0,7);c.stroke();T(c,'정상 5개가 여기 뭉침',X(0)+20,y-26,'#ffd166',10.5,'left');}
+  $('#sT').innerHTML='<tr><th>원래</th>'+SV.map(v=>`<th>${v}</th>`).join('')+'</tr><tr><td>변환</td>'+A.map((v,i)=>`<td class="${i===5?'hl':''}">${nf(v,i===5&&scM==='rob'?0:scM==='mm'?3:2)}</td>`).join('')+'</tr>';
+  $('#sMsg').innerHTML=`<div class="${scM==='rob'?'res g':scM==='mm'?'res r':'say'}">${{mm:'<b>최소-최대</b>: 최솟값 0, 최댓값 1. 1000이 1이 되면서 정상 다섯 값이 <b>0 ~ 0.002</b> 사이에 눌려, 정상 값끼리의 차이가 거의 사라졌습니다.',std:'<b>표준화</b>: 평균 0, 표준편차 1. 평균·표준편차가 1000에 흔들려 정상 값이 −0.449 ~ −0.444로 거의 한 점에 몰립니다.',rob:'<b>로버스트</b>: 중앙값 11과 IQR 1.5를 씁니다. 정상 값은 <b>−0.67 ~ 0.67</b>로 고르게 펼쳐지고 1000만 멀리 <b>659</b>로. 이상치가 많은 데이터라면 로버스트가 안전합니다.'}[scM]}</div>`;}
+single('[data-sc]','sc',m=>{scM=m;sDraw();});
+quiz('q2','tree',ok=>`<div class="res ${ok?'g':'r'}">${ok?'🎉 정답!':'아쉽네요.'} 정답은 <b>의사결정나무</b>. 나무는 "나이 &gt; 40?"처럼 <b>한 변수씩</b> 기준을 정해 나눕니다. 단위를 바꿔도 <b>순서는 그대로</b>라 같은 기준으로 나뉘어요(랜덤 포레스트 같은 나무 모델도 마찬가지). 반대로 거리·기울기를 계산하는 KNN, SVM, 신경망, 주성분 분석은 스케일링이 <b>꼭</b> 필요합니다.</div>`);
+let fl=[];const FQ=[['데이터가 종 모양(정규분포)에 가까운가요?'],['이상치가 많은가요?'],['0~1처럼 범위가 정해져야 하나요? (이미지 밝기, 일부 신경망 입력)']];
+function flow(){const out=[];FQ.forEach(([q],i)=>{if(i>fl.length)return;out.push(`<div class="say q">${i+1}. ${q}${fl[i]===undefined?`<div class="row" style="margin-top:6px"><button class="btn sec sm" data-fq="${i}" data-v="1">예</button><button class="btn sec sm" data-fq="${i}" data-v="0">아니요</button></div>`:` → <b>${fl[i]?'예':'아니요'}</b>`}</div>`);});
+  if(fl.length===3){const [bell,many,range]=fl;let r=range?['최소-최대 정규화','범위가 정해져야 하니 0~1로. 단, 이상치는 먼저 처리해 두세요.']:many?['로버스트 스케일링','중앙값과 IQR은 이상치에 흔들리지 않습니다.']:bell?['표준화','종 모양 데이터의 기본 선택.']:['표준화 또는 로버스트','종 모양이 아니면 로그 변환 등으로 모양부터 다듬고, 이상치가 섞이면 로버스트 쪽으로.'];
+    out.push(`<div class="res g">👉 추천: <b>${r[0]}</b> — ${r[1]} 정답이 하나가 아니라 <b>데이터와 모델에 따라</b> 고릅니다. <button class="btn sec sm" id="flRe" style="margin-left:6px">↺</button></div>`);}
+  $('#flow').innerHTML=out.join('');$$('[data-fq]').forEach(b=>b.onclick=()=>{fl[+b.dataset.fq]=b.dataset.v==='1';vib(10);flow();});if($('#flRe'))$('#flRe').onclick=()=>{fl=[];flow();};}
+
+/* ===== ④ 누수 ===== */
+const TR=[48,52,50,47,53,49,51,50],TE=[60,62,58,64];let lk='bad';
+function lkDraw(){$('#lkChips').innerHTML=TR.map(v=>`<span>${v}</span>`).join('')+TE.map(v=>`<span class="t">${v}</span>`).join('');
+  const all=TR.concat(TE),fit=lk==='bad'?all:TR,m=mean(fit),s=sd(fit);
+  $('#lkT').innerHTML=`<tr><th></th><th>평균</th><th>표준편차</th></tr><tr><td>${lk==='bad'?'전체 12개로 fit':'훈련용 8개로만 fit'}</td><td class="hl">${nf(m)}</td><td class="hl">${nf(s)}</td></tr><tr><td>시험용 변환값</td><td colspan="2">${TE.map(v=>nf((v-m)/s)).join(' · ')}</td></tr>`;
+  $('#lkMsg').innerHTML=lk==='bad'?`<div class="res r">⚠️ 평균 ${nf(m)}에 <b>시험용 4개의 정보</b>가 이미 섞였습니다. 시험 문제의 평균 난이도를 미리 알고 공부한 셈 — <b>데이터 누수</b>. 시험용이 "평범해 보이게" 변환되어 개발할 땐 성능이 좋아 보이지만, 처음 보는 데이터가 들어오는 실제 서비스에서는 떨어집니다. <b>가짜 성공</b>.</div>`:`<div class="res g">✅ 평균·표준편차를 <b>훈련용으로만</b> 배우고, 시험용은 그 값으로 <b>transform만</b> 했습니다. 시험용이 훈련 때와 다르다는 사실(변환값 ${nf((TE[0]-m)/s,1)} 이상)이 그대로 드러나 정직하게 평가됩니다.</div>`;}
+single('[data-lk]','lk',m=>{lk=m;lkDraw();});
+const OS=[['split','✂️ 훈련용과 시험용으로 나누기'],['fit','📚 훈련용으로만 fit (평균·표준편차 배우기)'],['tf','🔁 시험용에는 transform만'],['all','🌐 전체 데이터로 fit하기']];let ord=[];
+function ordDraw(){$('#ordPicked').innerHTML=ord.length?ord.map((k,i)=>`<div>${i+1}. ${OS.find(o=>o[0]===k)[1]}</div>`).join(''):'<span style="color:#55667f">(아직 없음)</span>';
+  $('#ordSteps').innerHTML=OS.map(([k,l])=>`<button data-os="${k}" ${ord.includes(k)||ord.length>=3?'disabled':''}>${l}</button>`).join('');
+  $$('[data-os]').forEach(b=>b.onclick=()=>{ord.push(b.dataset.os);vib(10);ordDraw();});
+  if(ord.length===3){const ok=ord.join()==='split,fit,tf';$('#ordMsg').innerHTML=`<div class="res ${ok?'g':'r'}">${ok?'🎉 정답! <b>나누기 → 훈련용 fit → 시험용 transform</b>.':ord.includes('all')?'❌ "전체 데이터로 fit"이 바로 누수의 원인입니다.':'❌ 순서가 다릅니다. <b>무엇보다 먼저</b> 나눕니다.'}</div>`;}else $('#ordMsg').innerHTML='';}
+$('#ordRe').onclick=()=>{ord=[];ordDraw();};
+const FR=[3.2,1.5,4.8,2.1,0.9,3.7,2.6,1.8,4.1,2.9,180,3.3,1.2,2.4,95,3.9,2.2,1.6,250,2.8],FRAUD=new Set([10,14,18]);let frDel=false;
+function frDraw(){const q1=qnt(FR,.25),q3=qnt(FR,.75),i=q3-q1,hi=q3+1.5*i,lo=q1-1.5*i;const keep=FR.map((v,k)=>!(frDel&&(v>hi||v<lo)));
+  $('#frChips').innerHTML=FR.map((v,k)=>keep[k]?`<span class="${FRAUD.has(k)?'o':''}">${v}</span>`:'').join('');
+  const left=FR.filter((v,k)=>keep[k]&&FRAUD.has(k)).length;$('#frDel').disabled=frDel;
+  $('#frMsg').innerHTML=frDel?`<div class="res r">위 울타리 ${nf(hi)}를 넘는 값을 지웠더니 남은 사기 거래: <b>${left}건</b>. 사기 거래를 찾는 모델은 이제 <b>"사기는 없다"</b>만 배웁니다. 찾아야 할 것을 버린 셈! 이 분석에서는 <b>이상치가 바로 정답</b>입니다. 목적을 먼저 생각하세요.</div>`:`<div class="say">사기 거래 ${FRAUD.size}건이 모두 울타리(약 ${nf(hi)}만 원) 밖에 있습니다. 지우면 어떻게 될까요?</div>`;}
+$('#frDel').onclick=()=>{frDel=true;vib(60);frDraw();};$('#frRe').onclick=()=>{frDel=false;frDraw();};
+
+/* 나의 예 */
+const MK='outlierfence.mine';let mine=[];try{mine=JSON.parse(localStorage.getItem(MK)||'[]');if(!Array.isArray(mine))mine=[];}catch(e){mine=[];}
+const saveM=()=>{try{localStorage.setItem(MK,JSON.stringify(mine));}catch(e){}};
+function drawMine(){$('#mine').innerHTML=mine.length?mine.map((m,i)=>`<div><span>🎯 ${esc(m)}</span><button data-d="${i}" aria-label="지우기">✕</button></div>`).join(''):'<p class="note">예: 카드 사기 탐지, 설비 고장 예측, 네트워크 침입 탐지…</p>';
+  $$('#mine button').forEach(b=>b.onclick=()=>{mine.splice(+b.dataset.d,1);saveM();drawMine();});}
+$('#myAdd').onclick=()=>{const v=$('#myIn').value.trim();if(!v)return;mine.unshift(v);mine=mine.slice(0,30);saveM();$('#myIn').value='';drawMine();toast('이상치가 정답인 분석 추가!');};
+$('#myIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#myAdd').click();});
+
+/* 탭 */
+function redraw(){if(!$('#tab-t1').hidden)zDraw();if(!$('#tab-t2').hidden){iqDraw();lgDraw();}if(!$('#tab-t3').hidden){kDraw();sDraw();}}
+function show(t){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['t1','t2','t3','t4'].forEach(k=>$('#tab-'+k).hidden=k!==t);redraw();window.scrollTo(0,0);}
+$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+window.addEventListener('resize',redraw);
+zDraw();faces();hDraw('none');flow();lkDraw();ordDraw();frDraw();drawMine();
+})();
+</script>
+</body>
+</html>
